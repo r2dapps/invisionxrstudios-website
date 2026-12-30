@@ -82,6 +82,6 @@ The **View in AR** button does the right thing for the device it is pressed on.
 ## Performance
 
 - The page script is small and loads first; three.js and the scene load as a separate chunk.
-- A full-page loader (a headset over a tracking grid) covers the page until the model has drawn its first frame, then its lenses open onto the page. It never holds the page for more than five seconds; on a slower connection the page appears and the model follows.
+- A full-page loader (a headset, in the colours of the current theme) covers the page until the model has drawn its first frame. Its lenses then open onto the page behind and widen until they fill the screen. It never holds the page for more than five seconds; on a slower connection the page appears and the model follows.
 - If the frame rate stays low, the model lowers its resolution and shadow detail in steps instead of stuttering.
 - With "reduce motion" switched on in the operating system, idle animation and camera easing are turned off.

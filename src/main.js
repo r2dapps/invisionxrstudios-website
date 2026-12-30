@@ -24,6 +24,14 @@ if (site.email && !site.email.endsWith('@example.com')) {
   link.textContent = site.email;
 }
 
+// The headset switch sits above the key plan on wide screens and in the header on narrow ones.
+const narrow = window.matchMedia('(max-width: 899px)');
+function placeSwitch() {
+  (narrow.matches ? $('.header-actions') : $('.viewer')).prepend($('#headset-switch'));
+}
+placeSwitch();
+narrow.addEventListener('change', placeSwitch);
+
 // The full-page loader lifts once the model has drawn its first frame. It always plays long enough
 // to be seen, and never holds the page for more than five seconds.
 const boot = $('#boot');
@@ -37,14 +45,6 @@ function liftBoot() {
   }, Math.max(0, 1500 - performance.now()));
 }
 setTimeout(liftBoot, 5000);
-
-// The headset switch sits above the key plan on wide screens and in the header on narrow ones.
-const narrow = window.matchMedia('(max-width: 899px)');
-function placeSwitch() {
-  (narrow.matches ? $('.header-actions') : $('.viewer')).prepend($('#headset-switch'));
-}
-placeSwitch();
-narrow.addEventListener('change', placeSwitch);
 
 // Reveal each panel as it scrolls into view.
 const reveal = new IntersectionObserver(

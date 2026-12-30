@@ -203,8 +203,10 @@ export function createStage(canvas) {
 
     page.pointerSmooth.lerp(page.pointer, calm ? 1 : 1 - Math.exp(-dt * 2.5));
     const drift = calm ? 0 : Math.sin(time * 0.18) * 1.6;
-    const az = (page.cur.az + page.pointerSmooth.x * 5 + drift) * DEG;
-    const el = Math.max(8, page.cur.el - page.pointerSmooth.y * 2.5) * DEG;
+    // The model follows the cursor, as if nudged by it: pointer right turns its near side to the
+    // right (the camera goes the other way), pointer down tips the near side down.
+    const az = (page.cur.az - page.pointerSmooth.x * 5 + drift) * DEG;
+    const el = Math.max(8, page.cur.el + page.pointerSmooth.y * 2.5) * DEG;
     const d = page.cur.dist;
 
     camera.position.set(
