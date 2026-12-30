@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Invision XR Studios — VR, AR and mixed-reality training, and the labs that run it</title>
+    <meta
+      name="description"
+      content="Invision XR Studios designs virtual, augmented and mixed-reality training and immersive e-learning, and builds turnkey XR Centres of Excellence for universities, defence academies and industry."
+    />
+    <meta name="theme-color" content="#f0ede6" />
+    <link rel="icon" href="/favicon.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <script>
+      // Panels fade in as they are reached; if the page script never loads, show everything.
+      document.documentElement.classList.add('js');
+      setTimeout(function () {
+        if (!window.__ixr) document.documentElement.classList.remove('js');
+      }, 4000);
+      // Apply a saved theme before first paint.
+      try {
+        var t = localStorage.getItem('ixr-theme');
+        if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <!-- The lab model. One canvas, fixed behind the page; the same scene opens in a headset. -->
+    <canvas id="stage" aria-hidden="true"></canvas>
+    <div class="scrim" aria-hidden="true"></div>
+    <div id="room-tags" aria-hidden="true"></div>
+
+    <header class="site-header">
+      <a class="logo" href="#top" aria-label="Invision XR Studios — home">
+        <span class="logo-img" aria-hidden="true"></span>
+      </a>
+      <nav class="site-nav" aria-label="Main">
+        <a href="#vr">What we build</a>
+        <a href="#coe">Centre of Excellence</a>
+        <a href="#contact">Contact</a>
+      </nav>
+      <div class="header-actions">
+        <button class="icon-btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="Dark theme">
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <circle cx="10" cy="10" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5" />
+            <path d="M10 3.75a6.25 6.25 0 0 0 0 12.5z" fill="currentColor" />
+          </svg>
+        </button>
+        <button class="btn btn-xr btn-sm" id="xr-header" type="button" hidden>Enter VR</button>
+        <a class="btn btn-primary btn-sm" href="#contact">Talk to us</a>
+      </div>
+    </header>
+
+    <main id="main">
+      <!-- Overview -->
+      <section class="shot hero" id="top" data-shot="hero">
+        <div class="panel">
+          <p class="eyebrow">XR studio · VR · AR · MR · immersive learning</p>
+          <h1>Training you can walk into.</h1>
+          <p class="lead">
+            We design virtual, augmented and mixed-reality training, and build the labs that run it — for
+            universities, defence academies and industry.
+          </p>
+          <div class="actions">
+            <a class="btn btn-primary" href="#coe">Plan a lab</a>
+            <button class="btn btn-xr" id="xr-vr" type="button" hidden>Step inside in VR</button>
+            <button class="btn btn-ghost" id="xr-ar" type="button" hidden>Place it on your table</button>
+            <a class="btn btn-ghost" id="see-work" href="#vr">See what we build</a>
+          </div>
+          <p class="model-note">
+            <span class="model-note-key" aria-hidden="true"></span>
+            <span>
+              The model on this page is one of our XR labs. Scroll to walk through it room by room, and flip
+              the headset switch to see what trainees see.
+              <span id="xr-note">Open the page in a headset browser to stand inside it.</span>
+            </span>
+          </p>
+        </div>
+      </section>
+
+      <!-- Room 01 -->
+      <section class="shot room" id="vr" data-shot="vr" data-room="vr">
+        <div class="panel">
+          <p class="tag"><b>01</b> VR bay</p>
+          <h2 data-xr="title">Virtual reality</h2>
+          <p class="lead" data-xr="lead">Practise the dangerous, the expensive and the rare — as often as it takes.</p>
+          <p data-xr="body">
+            Full-immersion safety drills, virtual cleanrooms, architectural walkthroughs and multi-user training
+            rooms, built for Quest, Pico and PC VR.
+          </p>
+          <dl class="spec">
+            <div><dt>Headsets</dt><dd>Quest · Pico · PC VR</dd></div>
+            <div><dt>Tracking</dt><dd>6DoF, haptics-ready</dd></div>
+            <div><dt>Sessions</dt><dd>Solo or shared multi-user rooms</dd></div>
+          </dl>
+          <p class="in-model">In the model: each marked square is one trainee’s play area.</p>
+        </div>
+      </section>
+
+      <!-- Room 02 -->
+      <section class="shot room" id="ar" data-shot="ar" data-room="ar">
+        <div class="panel">
+          <p class="tag"><b>02</b> AR bench</p>
+          <h2 data-xr="title">Augmented reality &amp; WebAR</h2>
+          <p class="lead" data-xr="lead">Put the instructions on the equipment itself.</p>
+          <p data-xr="body">
+            Browser-based 3D product configurators, interactive packaging, and hands-free guidance for
+            technicians — on phones and smart glasses, with nothing to install.
+          </p>
+          <dl class="spec">
+            <div><dt>Runs on</dt><dd>Phones, tablets, smart glasses</dd></div>
+            <div><dt>Delivery</dt><dd>WebAR — opens from a link</dd></div>
+            <div><dt>Used for</dt><dd>Products, packaging, field service</dd></div>
+          </dl>
+          <p class="in-model">In the model: the technician’s tablet labels the motor on the bench.</p>
+        </div>
+      </section>
+
+      <!-- Room 03 -->
+      <section class="shot room" id="twin" data-shot="twin" data-room="twin">
+        <div class="panel">
+          <p class="tag"><b>03</b> Twin cell</p>
+          <h2 data-xr="title">Mixed reality digital twins</h2>
+          <p class="lead" data-xr="lead">See the machine and its data in the same place.</p>
+          <p data-xr="body">
+            Live CAD overlays and IoT telemetry blended with the real factory floor, on Apple Vision Pro,
+            HoloLens 2 and colour-passthrough headsets.
+          </p>
+          <dl class="spec">
+            <div><dt>Headsets</dt><dd>Vision Pro · HoloLens 2 · passthrough</dd></div>
+            <div><dt>Standards</dt><dd>visionOS · OpenXR</dd></div>
+            <div><dt>Data</dt><dd>CAD models and live IoT feeds</dd></div>
+          </dl>
+          <p class="in-model">In the model: the outlined arm is the twin. It runs a step ahead of the real one.</p>
+        </div>
+      </section>
+
+      <!-- Room 04 -->
+      <section class="shot room" id="learning" data-shot="class" data-room="class">
+        <div class="panel">
+          <p class="tag"><b>04</b> Classroom</p>
+          <h2 data-xr="title">Immersive e-learning</h2>
+          <p class="lead" data-xr="lead">Lessons learners take part in, not just watch.</p>
+          <p data-xr="body">
+            Interactive 3D modules that put trainees inside engines, anatomy and high-stakes procedures — and
+            report every attempt back to your LMS.
+          </p>
+          <ul class="modules">
+            <li><span>Virtual engineering labs</span> Strip a turbine or test switchgear with no equipment at risk.</li>
+            <li><span>Enterprise SOP &amp; safety</span> Fire response, cleanroom protocol and machine onboarding, with assessment logs.</li>
+            <li><span>3D anatomy &amp; diagnostics</span> Life-scale physiology and clinical procedures for medical cohorts.</li>
+            <li><span>Conversational AI mentors</span> Voice-driven instructors that coach learners inside the lesson.</li>
+          </ul>
+          <dl class="spec">
+            <div><dt>LMS</dt><dd>SCORM 1.2 / 2004 and xAPI</dd></div>
+            <div><dt>Analytics</dt><dd>Gaze heatmaps, reaction-time scoring</dd></div>
+            <div><dt>Runs on</dt><dd>Headsets, desktop and the browser</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <!-- The whole floor -->
+      <section class="shot coe" id="coe" data-shot="coe">
+        <div class="panel">
+          <p class="tag"><b>01–05</b> The whole floor</p>
+          <h2>XR Centre of Excellence</h2>
+          <p class="lead">Everything on this floor, delivered as one project.</p>
+          <p>
+            We set up complete XR labs for universities, defence academies and enterprise innovation teams:
+            the hardware, the software, the curriculum, and the people trained to run it.
+          </p>
+          <ol class="included">
+            <li>
+              <h3>Lab &amp; hardware</h3>
+              <p>Headset pods, motion-capture volumes, haptic gloves and GPU workstations.</p>
+            </li>
+            <li>
+              <h3>Upskilling</h3>
+              <p>Certified bootcamps for faculty and students in Unity, Unreal Engine, Blender and spatial UX.</p>
+            </li>
+            <li>
+              <h3>Curriculum</h3>
+              <p>NEP- and industry-aligned courseware for engineering, medicine and simulation.</p>
+            </li>
+            <li data-room="entry">
+              <h3 data-xr="title">Fleet &amp; support</h3>
+              <p data-xr="lead" hidden>Every headset charged, clean, updated and accounted for.</p>
+              <p data-xr="body">Central headset management, hygiene docks, OS updates and annual support.</p>
+            </li>
+          </ol>
+        </div>
+
+        <div class="panel panel-config">
+          <form class="config" id="lab-config" aria-labelledby="config-title">
+            <h3 id="config-title">Size your lab</h3>
+            <p class="config-hint">Change the numbers and watch the floor fill up.</p>
+
+            <fieldset class="seg">
+              <legend>Who is it for?</legend>
+              <label><input type="radio" name="sector" value="academic" checked /><span>University</span></label>
+              <label><input type="radio" name="sector" value="enterprise" /><span>Industry</span></label>
+              <label><input type="radio" name="sector" value="medical" /><span>Healthcare</span></label>
+            </fieldset>
+
+            <div class="range">
+              <label for="stations">Headset stations</label>
+              <output id="stations-out" for="stations">20</output>
+              <input type="range" id="stations" min="5" max="60" step="5" value="20" />
+            </div>
+
+            <div class="bill" aria-live="polite">
+              <p class="bill-title">That lab includes</p>
+              <ul id="bill">
+                <li>20 standalone 6DoF headsets</li>
+                <li>5 GPU workstations</li>
+                <li>Learning platform and faculty certification</li>
+              </ul>
+              <p class="bill-eta">Typical rollout <strong id="eta">6–8 weeks</strong></p>
+            </div>
+
+            <a class="btn btn-primary" id="use-spec" href="#contact">Ask for this as a proposal</a>
+          </form>
+        </div>
+      </section>
+
+      <!-- Contact -->
+      <section class="shot contact" id="contact" data-shot="contact">
+        <div class="panel">
+          <p class="eyebrow">Start a project</p>
+          <h2>Tell us what people need to be able to do.</h2>
+          <p class="lead">We’ll come back with how we’d train it, what it takes to build, and a plan for your lab.</p>
+
+          <form class="enquiry" id="enquiry" novalidate>
+            <div class="field">
+              <label for="f-name">Name</label>
+              <input id="f-name" name="name" type="text" autocomplete="name" required />
+            </div>
+            <div class="field">
+              <label for="f-email">Work email</label>
+              <input id="f-email" name="email" type="email" autocomplete="email" required />
+            </div>
+            <div class="field">
+              <label for="f-org">Organisation</label>
+              <input id="f-org" name="org" type="text" autocomplete="organization" />
+            </div>
+            <div class="field">
+              <label for="f-topic">Interested in</label>
+              <select id="f-topic" name="topic">
+                <option>An XR Centre of Excellence</option>
+                <option>A VR, AR or MR application</option>
+                <option>Immersive e-learning</option>
+                <option>A digital twin</option>
+                <option>Something else</option>
+              </select>
+            </div>
+            <div class="field field-wide">
+              <label for="f-message">What should people be able to do after training?</label>
+              <textarea id="f-message" name="message" rows="4"></textarea>
+            </div>
+            <div class="field-wide enquiry-foot">
+              <button class="btn btn-primary" type="submit">Open email draft</button>
+              <p class="form-status" id="form-status" role="status"></p>
+            </div>
+          </form>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-grid">
+        <div>
+          <a class="logo logo-lg" href="#top" aria-label="Invision XR Studios — back to top">
+            <span class="logo-img" aria-hidden="true"></span>
+          </a>
+          <p class="footer-line">VR, AR and mixed-reality training, immersive e-learning, and XR Centres of Excellence.</p>
+        </div>
+        <nav aria-label="Footer">
+          <p class="footer-head">What we build</p>
+          <a href="#vr">Virtual reality</a>
+          <a href="#ar">Augmented reality &amp; WebAR</a>
+          <a href="#twin">Mixed reality digital twins</a>
+          <a href="#learning">Immersive e-learning</a>
+          <a href="#coe">XR Centre of Excellence</a>
+        </nav>
+        <div>
+          <p class="footer-head">Contact</p>
+          <a id="footer-email" href="#contact">Start a project</a>
+        </div>
+      </div>
+      <p class="footer-legal">© <span id="year">2026</span> Invision XR Studios. All rights reserved.</p>
+    </footer>
+
+    <!-- Fixed viewer controls: headset switch and key plan -->
+    <div class="viewer">
+      <button class="switch" id="headset-switch" type="button" role="switch" aria-checked="false">
+        <span class="switch-label">Headset</span>
+        <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+        <span class="switch-state" aria-hidden="true">Off</span>
+      </button>
+      <nav class="keyplan" id="keyplan" aria-label="Rooms in the model">
+        <p class="keyplan-title">Key plan</p>
+        <svg id="keyplan-svg" viewBox="-9.5 -6.5 19 13"></svg>
+        <p class="keyplan-now" id="keyplan-now">Overview</p>
+      </nav>
+    </div>
+
+    <div class="immersive-bar" id="immersive-bar" hidden>
+      <p>The model is open in your headset.</p>
+      <button class="btn btn-ghost btn-sm" id="xr-exit" type="button">Exit</button>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

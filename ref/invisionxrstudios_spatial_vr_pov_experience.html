@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>invisionxrstudios // SPATIAL OS v4.2 — VR POV Interface</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Syne (Avant-Garde Display), Plus Jakarta Sans (Clean UI), JetBrains Mono (HUD Telemetry) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
+    <!-- Three.js for 360 Spatial VR Environment -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Plus Jakarta Sans', 'sans-serif'],
+                        display: ['Syne', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        obsidian: '#060607',
+                        charcoal: '#0E0E11',
+                        salmon: {
+                            DEFAULT: '#FF6B4A',
+                            light: '#FF8A70',
+                            dark: '#D94B2B',
+                            glow: 'rgba(255, 107, 74, 0.35)'
+                        },
+                        crisp: '#FAFAFA'
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        :root {
+            --salmon: #FF6B4A;
+            --obsidian: #060607;
+            --crisp: #FAFAFA;
+        }
+
+        body {
+            background-color: var(--obsidian);
+            color: var(--crisp);
+            overflow-x: hidden;
+            cursor: crosshair;
+        }
+
+        /* Custom VR Eye-Tracking Reticle Cursor */
+        @media (pointer: fine) {
+            body { cursor: none; }
+            a, button, input, select { cursor: none; }
+        }
+
+        #vr-gaze-reticle {
+            position: fixed;
+            width: 36px;
+            height: 36px;
+            border: 1.5px solid rgba(255, 107, 74, 0.85);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 9999;
+            transform: translate(-50%, -50%);
+            transition: width 0.2s ease, height 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #vr-gaze-reticle::after {
+            content: '';
+            width: 4px;
+            height: 4px;
+            background-color: var(--salmon);
+            border-radius: 50%;
+            box-shadow: 0 0 8px var(--salmon);
+        }
+
+        #vr-gaze-reticle.gaze-locked {
+            width: 54px;
+            height: 54px;
+            border-color: #FAFAFA;
+            background-color: rgba(255, 107, 74, 0.14);
+        }
+
+        /* VR Optical Lens Vignette & Subtle Curvature Frame */
+        .vr-visor-overlay {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 40;
+            background: radial-gradient(circle at 50% 50%, transparent 62%, rgba(6, 6, 7, 0.72) 94%, #060607 100%);
+            box-shadow: inset 0 0 90px rgba(0, 0, 0, 0.9);
+        }
+
+        /* Subtle Micro-Scanline Texture for HMD Optics */
+        .vr-scanlines {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 39;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.18) 50%);
+            background-size: 100% 4px;
+            opacity: 0.35;
+        }
+
+        /* Spatial Floating Glass Panels (visionOS / Spatial HUD style) */
+        .spatial-panel {
+            background: rgba(14, 14, 17, 0.68);
+            backdrop-filter: blur(22px) saturate(140%);
+            -webkit-backdrop-filter: blur(22px) saturate(140%);
+            border: 1px solid rgba(250, 250, 250, 0.12);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.75), inset 0 1px 0 0 rgba(255, 255, 255, 0.15);
+            transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .spatial-panel:hover {
+            border-color: rgba(255, 107, 74, 0.6);
+            box-shadow: 0 30px 60px -15px rgba(255, 107, 74, 0.18), inset 0 1px 0 0 rgba(255, 107, 74, 0.4);
+        }
+
+        /* Corner HUD Bracket Accents */
+        .hud-brackets {
+            position: relative;
+        }
+        .hud-brackets::before, .hud-brackets::after {
+            content: '';
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            border-color: var(--salmon);
+            border-style: solid;
+            pointer-events: none;
+            transition: all 0.3s ease;
+        }
+        .hud-brackets::before {
+            top: -1px;
+            left: -1px;
+            border-width: 2px 0 0 2px;
+        }
+        .hud-brackets::after {
+            bottom: -1px;
+            right: -1px;
+            border-width: 0 2px 2px 0;
+        }
+
+        /* 3D Spatial Canvas */
+        #vr-world-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #060607; }
+        ::-webkit-scrollbar-thumb { background: #27272A; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #FF6B4A; }
+
+        /* Spatial Perspective Stage */
+        .spatial-stage {
+            perspective: 1400px;
+        }
+        .spatial-tilt-world {
+            transform-style: preserve-3d;
+            transition: transform 0.15s ease-out;
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-salmon selection:text-obsidian">
+
+    <!-- Custom VR Gaze Reticle -->
+    <div id="vr-gaze-reticle" class="hidden md:flex"></div>
+
+    <!-- HMD Optical Lens Vignette & Scanlines -->
+    <div class="vr-visor-overlay"></div>
+    <div class="vr-scanlines"></div>
+
+    <!-- Persistent 360° Spatial Environment Canvas -->
+    <canvas id="vr-world-canvas"></canvas>
+
+    <!-- Fixed VR Heads-Up Display (HUD) Peripheral Telemetry -->
+    <div class="fixed inset-x-0 top-0 z-50 pointer-events-none px-4 sm:px-8 pt-4">
+        <div class="max-w-7xl mx-auto flex items-center justify-between">
+            <!-- Top-Left: System & Brand Anchor -->
+            <a href="#calibration-bay" class="pointer-events-auto spatial-panel px-4 py-2.5 rounded-full flex items-center gap-3 group">
+                <span class="w-2.5 h-2.5 rounded-full bg-salmon animate-pulse shadow-[0_0_10px_#FF6B4A]"></span>
+                <span class="font-display font-extrabold tracking-tight text-sm sm:text-base text-crisp">
+                    invision<span class="text-salmon">xr</span>studios
+                </span>
+                <span class="hidden sm:inline-block font-mono text-[10px] text-white/50 border-l border-white/15 pl-3">
+                    POV // 120Hz
+                </span>
+            </a>
+
+            <!-- Top-Center: Compass / Heading Telemetry (Desktop) -->
+            <div class="hidden lg:flex items-center gap-6 spatial-panel px-6 py-2 rounded-full font-mono text-[11px] text-white/70">
+                <span class="flex items-center gap-1.5"><span class="text-salmon">PITCH</span> <span id="hud-pitch">+00.0°</span></span>
+                <span class="text-white/20">|</span>
+                <span class="flex items-center gap-1.5"><span class="text-salmon">YAW</span> <span id="hud-yaw">+00.0°</span></span>
+                <span class="text-white/20">|</span>
+                <span class="flex items-center gap-1.5"><span class="text-salmon">DEPTH</span> <span id="hud-depth">0.0m</span></span>
+            </div>
+
+            <!-- Top-Right: Passthrough Mode Toggle & Action -->
+            <div class="pointer-events-auto flex items-center gap-2.5">
+                <button id="passthrough-toggle" onclick="togglePassthrough()" title="Switch between Dark VR & Light Passthrough Reality" class="spatial-panel px-3.5 py-2.5 rounded-full text-xs font-mono uppercase tracking-wider text-crisp hover:border-salmon flex items-center gap-2">
+                    <i data-lucide="eye" class="w-3.5 h-3.5 text-salmon"></i>
+                    <span id="passthrough-label" class="hidden sm:inline">VR Mode</span>
+                </button>
+                <button onclick="openSpatialModal('Initialize Spatial Briefing')" class="bg-salmon hover:bg-crisp text-obsidian font-display font-bold text-xs sm:text-sm px-5 py-2.5 rounded-full transition-colors shadow-[0_0_25px_rgba(255,107,74,0.45)]">
+                    Deploy XR
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Floating Spatial Dock (visionOS style Navigation) -->
+    <nav class="fixed bottom-5 inset-x-0 z-50 pointer-events-none px-4 flex justify-center">
+        <div class="pointer-events-auto spatial-panel px-3 py-2 rounded-full flex items-center gap-1 sm:gap-2 border border-white/15">
+            <a href="#calibration-bay" class="nav-dock-item px-3.5 py-2 rounded-full text-xs font-mono uppercase tracking-wider text-white/80 hover:text-obsidian hover:bg-salmon transition-all">
+                01. Visor
+            </a>
+            <a href="#spatial-modules" class="nav-dock-item px-3.5 py-2 rounded-full text-xs font-mono uppercase tracking-wider text-white/80 hover:text-obsidian hover:bg-salmon transition-all">
+                02. XR Suite
+            </a>
+            <a href="#coe-blueprint" class="nav-dock-item px-3.5 py-2 rounded-full text-xs font-mono uppercase tracking-wider text-white/80 hover:text-obsidian hover:bg-salmon transition-all">
+                03. CoE Lab
+            </a>
+            <a href="#elearning-holodeck" class="nav-dock-item px-3.5 py-2 rounded-full text-xs font-mono uppercase tracking-wider text-white/80 hover:text-obsidian hover:bg-salmon transition-all">
+                04. E-Learn
+            </a>
+        </div>
+    </nav>
+
+    <!-- Main Spatial Viewport Container -->
+    <main class="relative z-10 spatial-stage">
+        <div id="spatial-world" class="spatial-tilt-world">
+
+            <!-- ZONE 01: FIRST-PERSON VR HERO CALIBRATION BAY -->
+            <section id="calibration-bay" class="min-h-screen flex flex-col justify-center px-4 sm:px-8 pt-24 pb-28 max-w-7xl mx-auto">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                    <div class="lg:col-span-8">
+                        <!-- HUD Status Tag -->
+                        <div class="inline-flex items-center gap-3 px-3.5 py-1.5 rounded-md bg-white/5 border border-white/15 mb-6 font-mono text-xs">
+                            <span class="text-salmon font-bold">[OPTICS CALIBRATED]</span>
+                            <span class="text-white/70">6DoF SPATIAL TRACKING ACTIVE</span>
+                        </div>
+
+                        <h1 class="font-display font-extrabold text-4xl sm:text-6xl lg:text-[74px] leading-[0.98] tracking-tight text-crisp mb-6">
+                            STEP INSIDE <br/>
+                            <span class="text-salmon">THE NEXT</span> <br/>
+                            DIMENSION.
+                        </h1>
+
+                        <p class="text-base sm:text-xl text-white/75 max-w-2xl leading-relaxed mb-10 font-normal">
+                            You are viewing through the lens of <span class="text-crisp font-semibold">invisionxrstudios</span>. We architect hyper-realistic <span class="text-salmon font-medium">VR, AR & MR ecosystems</span>, interactive <span class="text-crisp font-medium">E-Learning simulations</span>, and turnkey <span class="text-crisp font-medium">XR Excellence Centers</span>.
+                        </p>
+
+                        <div class="flex flex-wrap items-center gap-4">
+                            <button onclick="openSpatialModal('Book Live Headset Demo')" class="px-7 py-4 rounded-xl bg-salmon text-obsidian font-display font-bold text-sm sm:text-base hover:bg-crisp transition-all flex items-center gap-3 shadow-[0_0_35px_rgba(255,107,74,0.4)]">
+                                <span>ENTER SPATIAL DEMO</span>
+                                <i data-lucide="arrow-up-right" class="w-5 h-5"></i>
+                            </button>
+                            <a href="#coe-blueprint" class="px-7 py-4 rounded-xl spatial-panel text-crisp font-mono text-xs sm:text-sm uppercase tracking-wider hover:border-salmon flex items-center gap-2.5">
+                                <i data-lucide="cpu" class="w-4 h-4 text-salmon"></i>
+                                <span>Configure XR Lab</span>
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- Right Floating HUD Telemetry Card -->
+                    <div class="lg:col-span-4">
+                        <div class="spatial-panel hud-brackets rounded-2xl p-6 space-y-5">
+                            <div class="flex items-center justify-between border-b border-white/10 pb-3">
+                                <span class="font-mono text-xs text-salmon uppercase tracking-widest">// LIVE TELEMETRY</span>
+                                <span class="font-mono text-[11px] text-white/50">FOV 110°</span>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-4">
+                                <div class="bg-obsidian/70 p-4 rounded-xl border border-white/10">
+                                    <div class="font-display text-3xl font-extrabold text-crisp">4.5<span class="text-salmon">x</span></div>
+                                    <div class="font-mono text-[11px] text-white/60 mt-1 uppercase">Skill Retention</div>
+                                </div>
+                                <div class="bg-obsidian/70 p-4 rounded-xl border border-white/10">
+                                    <div class="font-display text-3xl font-extrabold text-salmon">60<span class="text-crisp">+</span></div>
+                                    <div class="font-mono text-[11px] text-white/60 mt-1 uppercase">Spatial Modules</div>
+                                </div>
+                            </div>
+
+                            <div class="space-y-2 pt-1">
+                                <div class="flex justify-between font-mono text-xs">
+                                    <span class="text-white/60">RENDER PIPELINE</span>
+                                    <span class="text-crisp">UNREAL 5 / UNITY / WEBXR</span>
+                                </div>
+                                <div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
+                                    <div class="h-full bg-salmon w-[92%]"></div>
+                                </div>
+                            </div>
+
+                            <div class="text-xs font-mono text-white/50 flex items-center gap-2 pt-1">
+                                <i data-lucide="move" class="w-4 h-4 text-salmon"></i>
+                                <span>Move head / cursor to pan 360° spatial grid</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ZONE 02: SPATIAL SOLUTIONS MATRIX (VR / AR / MR) -->
+            <section id="spatial-modules" class="py-24 px-4 sm:px-8 max-w-7xl mx-auto">
+                <div class="flex flex-col md:flex-row md:items-end justify-between mb-14 gap-6">
+                    <div>
+                        <div class="font-mono text-xs text-salmon uppercase tracking-widest mb-2">// SECTOR 02 — CORE CAPABILITIES</div>
+                        <h2 class="font-display font-extrabold text-3xl sm:text-5xl text-crisp tracking-tight">
+                            MULTI-REALITY <span class="text-salmon">ARCHITECTURE</span>
+                        </h2>
+                    </div>
+
+                    <!-- Interactive Spatial Filter Pills -->
+                    <div class="flex flex-wrap gap-2" id="xr-filter-bar">
+                        <button data-filter="all" class="xr-tab active px-4 py-2 rounded-lg font-mono text-xs uppercase bg-salmon text-obsidian font-bold transition-all">All Nodes</button>
+                        <button data-filter="vr" class="xr-tab px-4 py-2 rounded-lg font-mono text-xs uppercase spatial-panel text-crisp hover:border-salmon transition-all">VR Worlds</button>
+                        <button data-filter="ar" class="xr-tab px-4 py-2 rounded-lg font-mono text-xs uppercase spatial-panel text-crisp hover:border-salmon transition-all">AR Overlays</button>
+                        <button data-filter="mr" class="xr-tab px-4 py-2 rounded-lg font-mono text-xs uppercase spatial-panel text-crisp hover:border-salmon transition-all">MR Twins</button>
+                    </div>
+                </div>
+
+                <!-- 3D Spatial Cards -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- VR Card -->
+                    <article class="xr-card spatial-panel hud-brackets rounded-2xl p-8 flex flex-col justify-between group" data-type="vr">
+                        <div>
+                            <div class="flex items-center justify-between mb-8">
+                                <span class="font-mono text-xs px-3 py-1 rounded bg-salmon/15 text-salmon border border-salmon/30">NODE // 01-VR</span>
+                                <i data-lucide="glasses" class="w-7 h-7 text-crisp group-hover:text-salmon transition-colors"></i>
+                            </div>
+                            <h3 class="font-display font-bold text-2xl text-crisp mb-3">Virtual Reality Environments</h3>
+                            <p class="text-sm text-white/70 leading-relaxed mb-6">
+                                Full-immersion industrial safety drills, virtual cleanrooms, architectural walkthroughs, and multi-user training rooms engineered for Quest, Pico, and PCVR.
+                            </p>
+                        </div>
+                        <div class="pt-5 border-t border-white/10 flex items-center justify-between">
+                            <span class="font-mono text-[11px] text-white/50">6DoF HAPTIC READY</span>
+                            <button onclick="openSpatialModal('VR Simulation Architecture')" class="font-mono text-xs text-salmon font-semibold hover:text-crisp flex items-center gap-1">
+                                INSPECT <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </article>
+
+                    <!-- AR Card -->
+                    <article class="xr-card spatial-panel hud-brackets rounded-2xl p-8 flex flex-col justify-between group" data-type="ar">
+                        <div>
+                            <div class="flex items-center justify-between mb-8">
+                                <span class="font-mono text-xs px-3 py-1 rounded bg-white/10 text-crisp border border-white/20">NODE // 02-AR</span>
+                                <i data-lucide="scan" class="w-7 h-7 text-crisp group-hover:text-salmon transition-colors"></i>
+                            </div>
+                            <h3 class="font-display font-bold text-2xl text-crisp mb-3">Augmented Reality & WebAR</h3>
+                            <p class="text-sm text-white/70 leading-relaxed mb-6">
+                                Instant browser-based 3D product configurators, interactive packaging overlays, and hands-free remote technician guidance on mobile and smart glasses.
+                            </p>
+                        </div>
+                        <div class="pt-5 border-t border-white/10 flex items-center justify-between">
+                            <span class="font-mono text-[11px] text-white/50">ZERO-INSTALL WEBAR</span>
+                            <button onclick="openSpatialModal('AR & WebAR Solutions')" class="font-mono text-xs text-salmon font-semibold hover:text-crisp flex items-center gap-1">
+                                INSPECT <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </article>
+
+                    <!-- MR Card -->
+                    <article class="xr-card spatial-panel hud-brackets rounded-2xl p-8 flex flex-col justify-between group" data-type="mr">
+                        <div>
+                            <div class="flex items-center justify-between mb-8">
+                                <span class="font-mono text-xs px-3 py-1 rounded bg-salmon/15 text-salmon border border-salmon/30">NODE // 03-MR</span>
+                                <i data-lucide="layers" class="w-7 h-7 text-crisp group-hover:text-salmon transition-colors"></i>
+                            </div>
+                            <h3 class="font-display font-bold text-2xl text-crisp mb-3">Mixed Reality Digital Twins</h3>
+                            <p class="text-sm text-white/70 leading-relaxed mb-6">
+                                Blend physical factory floors with live holographic CAD overlays and IoT telemetry via Apple Vision Pro, HoloLens 2, and full-color passthrough optics.
+                            </p>
+                        </div>
+                        <div class="pt-5 border-t border-white/10 flex items-center justify-between">
+                            <span class="font-mono text-[11px] text-white/50">VISIONOS • OPENXR</span>
+                            <button onclick="openSpatialModal('Mixed Reality Digital Twins')" class="font-mono text-xs text-salmon font-semibold hover:text-crisp flex items-center gap-1">
+                                INSPECT <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </article>
+                </div>
+            </section>
+
+            <!-- ZONE 03: TURNKEY XR EXCELLENCE CENTER CONFIGURATOR -->
+            <section id="coe-blueprint" class="py-24 px-4 sm:px-8 max-w-7xl mx-auto">
+                <div class="spatial-panel hud-brackets rounded-3xl p-8 sm:p-12 lg:p-14 border border-white/15">
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+                        <!-- Left Spec Sheet -->
+                        <div class="lg:col-span-7 space-y-6">
+                            <div class="inline-flex items-center gap-2 font-mono text-xs text-salmon uppercase tracking-widest">
+                                <span class="w-2 h-2 bg-salmon rounded-full"></span>
+                                <span>SECTOR 03 // TURNKEY INFRASTRUCTURE</span>
+                            </div>
+                            <h2 class="font-display font-extrabold text-3xl sm:text-5xl text-crisp leading-tight">
+                                BUILD YOUR <span class="text-salmon">XR EXCELLENCE</span> CENTER.
+                            </h2>
+                            <p class="text-white/75 text-base sm:text-lg leading-relaxed">
+                                We architect end-to-end XR Centers of Excellence for universities, defense academies, and enterprise innovation labs—combining spatial hardware, faculty certification, and R&D IP frameworks.
+                            </p>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-2">
+                                <div class="bg-obsidian/80 border border-white/10 p-5 rounded-xl">
+                                    <div class="font-mono text-xs text-salmon mb-1">01 / HARDWARE RIGS</div>
+                                    <div class="font-display font-bold text-crisp text-base mb-1">Spatial Lab Architecture</div>
+                                    <p class="text-xs text-white/60">HMD pods, motion-capture volumes, haptic gloves & GPU workstations.</p>
+                                </div>
+                                <div class="bg-obsidian/80 border border-white/10 p-5 rounded-xl">
+                                    <div class="font-mono text-xs text-salmon mb-1">02 / UPSKILLING</div>
+                                    <div class="font-display font-bold text-crisp text-base mb-1">Faculty & Student Cohorts</div>
+                                    <p class="text-xs text-white/60">Certified bootcamps in Unity, Unreal Engine, Blender & Spatial UX.</p>
+                                </div>
+                                <div class="bg-obsidian/80 border border-white/10 p-5 rounded-xl">
+                                    <div class="font-mono text-xs text-salmon mb-1">03 / CURRICULUM</div>
+                                    <div class="font-display font-bold text-crisp text-base mb-1">NEP & Industry Aligned</div>
+                                    <p class="text-xs text-white/60">Pre-built 3D engineering, medical, and simulation courseware.</p>
+                                </div>
+                                <div class="bg-obsidian/80 border border-white/10 p-5 rounded-xl">
+                                    <div class="font-mono text-xs text-salmon mb-1">04 / LIFECYCLE</div>
+                                    <div class="font-display font-bold text-crisp text-base mb-1">MDM & Annual Support</div>
+                                    <p class="text-xs text-white/60">Centralized headset fleet control, hygiene docks & OS updates.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Right Interactive Spatial Lab Spec Builder -->
+                        <div class="lg:col-span-5">
+                            <div class="bg-obsidian border border-salmon/40 rounded-2xl p-6 sm:p-8 shadow-[0_0_40px_rgba(255,107,74,0.12)]">
+                                <div class="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
+                                    <span class="font-mono text-xs font-bold text-crisp uppercase">LAB SPEC GENERATOR</span>
+                                    <span class="font-mono text-[11px] px-2 py-0.5 rounded bg-salmon text-obsidian font-bold">v4.2</span>
+                                </div>
+
+                                <div class="space-y-5">
+                                    <div>
+                                        <label class="block font-mono text-xs text-white/70 uppercase mb-2">Deployment Sector</label>
+                                        <select id="sector-select" onchange="recalculateLab()" class="w-full bg-charcoal border border-white/20 rounded-xl px-4 py-3 text-sm text-crisp focus:outline-none focus:border-salmon">
+                                            <option value="academic">Higher-Ed / Engineering University</option>
+                                            <option value="enterprise">Industrial & Enterprise L&D Center</option>
+                                            <option value="medical">Healthcare & Surgical Simulation Lab</option>
+                                        </select>
+                                    </div>
+
+                                    <div>
+                                        <div class="flex justify-between font-mono text-xs mb-2">
+                                            <span class="text-white/70 uppercase">Active VR/MR Pods</span>
+                                            <span id="pod-readout" class="text-salmon font-bold">20 STATIONS</span>
+                                        </div>
+                                        <input type="range" id="pod-slider" min="5" max="60" step="5" value="20" oninput="recalculateLab()" class="w-full accent-[#FF6B4A]">
+                                    </div>
+
+                                    <div class="bg-charcoal/90 border border-white/10 rounded-xl p-4 space-y-2.5">
+                                        <div class="font-mono text-[10px] text-salmon uppercase tracking-wider">GENERATED HARDWARE & SOFTWARE BILL</div>
+                                        <p id="lab-bom" class="text-xs sm:text-sm text-crisp leading-relaxed">
+                                            20x Standalone 6DoF XR Headsets + 5x RTX Workstation Rigs + Spatial LMS & Faculty Certification
+                                        </p>
+                                        <div class="pt-2 border-t border-white/10 flex justify-between font-mono text-xs">
+                                            <span class="text-white/50">EST. ROLLOUT:</span>
+                                            <span id="lab-eta" class="text-salmon font-bold">6–8 WEEKS</span>
+                                        </div>
+                                    </div>
+
+                                    <button onclick="openSpatialModal('Request Custom XR Excellence Center Blueprint')" class="w-full py-4 rounded-xl bg-salmon hover:bg-crisp text-obsidian font-display font-bold text-sm uppercase tracking-wider transition-colors">
+                                        Transmit Lab Blueprint
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ZONE 04: IMMERSIVE E-LEARNING HOLODECK -->
+            <section id="elearning-holodeck" class="py-24 px-4 sm:px-8 max-w-7xl mx-auto">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+                    <div class="lg:col-span-5 space-y-6">
+                        <div class="font-mono text-xs text-salmon uppercase tracking-widest">// SECTOR 04 — SPATIAL PEDAGOGY</div>
+                        <h2 class="font-display font-extrabold text-3xl sm:text-5xl text-crisp leading-tight">
+                            IMMERSIVE <span class="text-salmon">E-LEARNING</span> HOLODECK.
+                        </h2>
+                        <p class="text-white/75 text-base leading-relaxed">
+                            Flat video lectures produce passive retention. Our spatial E-Learning modules immerse trainees inside interactive 3D engines, anatomical systems, and high-stakes industrial workflows with real-time telemetry.
+                        </p>
+                        <div class="space-y-3 pt-2 font-mono text-xs text-white/80">
+                            <div class="flex items-center gap-3">
+                                <span class="text-salmon">[+]</span>
+                                <span>SCORM 1.2 / 2004 & xAPI LMS Telemetry Sync</span>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <span class="text-salmon">[+]</span>
+                                <span>Eye-Gaze Heatmaps & Reaction-Time Scoring</span>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <span class="text-salmon">[+]</span>
+                                <span>Cross-Device: VR Headsets, Desktop & WebGL</span>
+                            </div>
+                        </div>
+                        <div class="pt-4">
+                            <button onclick="openSpatialModal('Explore E-Learning Module Library')" class="px-6 py-3.5 rounded-xl spatial-panel border border-salmon/50 text-crisp font-mono text-xs uppercase tracking-wider hover:bg-salmon hover:text-obsidian transition-all">
+                                Launch Curriculum Catalog
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-5">
+                        <div class="spatial-panel p-6 rounded-2xl border-l-2 border-l-salmon">
+                            <div class="font-mono text-xs text-salmon mb-2">MODULE // STEM-01</div>
+                            <h3 class="font-display font-bold text-xl text-crisp mb-2">Virtual Engineering Labs</h3>
+                            <p class="text-sm text-white/65">Disassemble jet turbines, test high-voltage switchgear, and run physics simulations without equipment risk.</p>
+                        </div>
+                        <div class="spatial-panel p-6 rounded-2xl border-l-2 border-l-crisp">
+                            <div class="font-mono text-xs text-white/60 mb-2">MODULE // CORP-02</div>
+                            <h3 class="font-display font-bold text-xl text-crisp mb-2">Enterprise SOP & Safety</h3>
+                            <p class="text-sm text-white/65">Fire hazard response, cleanroom protocols, and machinery onboarding with certified assessment logs.</p>
+                        </div>
+                        <div class="spatial-panel p-6 rounded-2xl border-l-2 border-l-crisp">
+                            <div class="font-mono text-xs text-white/60 mb-2">MODULE // MED-03</div>
+                            <h3 class="font-display font-bold text-xl text-crisp mb-2">3D Anatomy & Diagnostics</h3>
+                            <p class="text-sm text-white/65">Life-scale volumetric human physiology and procedural clinical simulations for medical cohorts.</p>
+                        </div>
+                        <div class="spatial-panel p-6 rounded-2xl border-l-2 border-l-salmon">
+                            <div class="font-mono text-xs text-salmon mb-2">MODULE // AI-04</div>
+                            <h3 class="font-display font-bold text-xl text-crisp mb-2">Conversational AI Mentors</h3>
+                            <p class="text-sm text-white/65">Spatial voice-driven AI instructors embedded inside 3D classrooms to coach learners in real time.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ZONE 05: EXIT PORTAL / CALL TO ACTION -->
+            <section class="py-24 px-4 sm:px-8 max-w-6xl mx-auto">
+                <div class="spatial-panel hud-brackets rounded-3xl p-10 sm:p-16 text-center relative overflow-hidden">
+                    <div class="font-mono text-xs text-salmon uppercase tracking-widest mb-4">// READY FOR DEPLOYMENT</div>
+                    <h2 class="font-display font-extrabold text-3xl sm:text-5xl lg:text-6xl text-crisp mb-6">
+                        CO-ARCHITECT YOUR <span class="text-salmon">REALITY.</span>
+                    </h2>
+                    <p class="text-white/75 max-w-2xl mx-auto text-base sm:text-lg mb-10">
+                        Partner with <span class="text-crisp font-semibold">invisionxrstudios</span> to deploy enterprise VR/AR/MR solutions, interactive E-Learning platforms, or your institution's flagship XR Excellence Center.
+                    </p>
+                    <button onclick="openSpatialModal('Schedule Executive XR Consultation')" class="px-9 py-4 rounded-xl bg-salmon hover:bg-crisp text-obsidian font-display font-extrabold text-sm sm:text-base uppercase tracking-wider transition-all shadow-[0_0_40px_rgba(255,107,74,0.45)]">
+                        Initiate Project Uplink
+                    </button>
+
+                    <!-- Footer Telemetry Line -->
+                    <div class="mt-16 pt-8 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 font-mono text-xs text-white/50">
+                        <div class="text-crisp font-bold">invision<span class="text-salmon">xr</span>studios</div>
+                        <div>VR • AR • MR • E-LEARNING • XR EXCELLENCE CENTERS</div>
+                        <div>&copy; 2026 ALL RIGHTS RESERVED</div>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- Spatial Uplink Modal (No alert/confirm used) -->
+    <div id="spatial-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-obsidian/85 backdrop-blur-md">
+        <div class="spatial-panel hud-brackets rounded-2xl max-w-md w-full p-7 sm:p-8 relative border border-salmon/50">
+            <button onclick="closeSpatialModal()" class="absolute top-5 right-5 text-white/60 hover:text-salmon">
+                <i data-lucide="x" class="w-6 h-6"></i>
+            </button>
+            <div class="font-mono text-xs text-salmon uppercase tracking-widest mb-2">// SPATIAL UPLINK</div>
+            <h3 id="modal-heading" class="font-display font-bold text-2xl text-crisp mb-2">Initialize Project</h3>
+            <p class="text-xs sm:text-sm text-white/65 mb-6">Connect directly with our XR Architects & Excellence Center specialists.</p>
+
+            <form id="uplink-form" onsubmit="submitUplink(event)" class="space-y-4">
+                <div>
+                    <label class="block font-mono text-[11px] uppercase text-white/70 mb-1">Operator Name</label>
+                    <input type="text" required placeholder="Dr. Aarav Sharma" class="w-full bg-obsidian border border-white/20 rounded-xl px-4 py-3 text-sm text-crisp focus:outline-none focus:border-salmon">
+                </div>
+                <div>
+                    <label class="block font-mono text-[11px] uppercase text-white/70 mb-1">Organization Email</label>
+                    <input type="email" required placeholder="aarav@institution.edu" class="w-full bg-obsidian border border-white/20 rounded-xl px-4 py-3 text-sm text-crisp focus:outline-none focus:border-salmon">
+                </div>
+                <div>
+                    <label class="block font-mono text-[11px] uppercase text-white/70 mb-1">Target Solution</label>
+                    <select class="w-full bg-obsidian border border-white/20 rounded-xl px-4 py-3 text-sm text-crisp focus:outline-none focus:border-salmon">
+                        <option>Turnkey XR Excellence Center Setup</option>
+                        <option>Custom VR / AR / MR Application</option>
+                        <option>Immersive E-Learning & Virtual Labs</option>
+                        <option>Industrial Digital Twin Simulation</option>
+                    </select>
+                </div>
+                <button type="submit" class="w-full py-3.5 rounded-xl bg-salmon hover:bg-crisp text-obsidian font-display font-bold text-sm uppercase tracking-wider transition-colors">
+                    Transmit Coordinates
+                </button>
+            </form>
+
+            <div id="uplink-confirmed" class="hidden text-center py-6">
+                <div class="w-12 h-12 rounded-full bg-salmon/20 border border-salmon text-salmon flex items-center justify-center mx-auto mb-4">
+                    <i data-lucide="check" class="w-6 h-6"></i>
+                </div>
+                <h4 class="font-display font-bold text-xl text-crisp mb-2">Uplink Established</h4>
+                <p class="text-sm text-white/70 mb-6">Our spatial engineering team will respond within 24 hours with your custom roadmap.</p>
+                <button onclick="closeSpatialModal()" class="px-6 py-2.5 rounded-xl bg-white/10 text-crisp font-mono text-xs uppercase hover:bg-salmon hover:text-obsidian transition-colors">
+                    Return to Visor
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Initialize Icons
+        lucide.createIcons();
+
+        // Custom VR Eye-Gaze Reticle Logic
+        const reticle = document.getElementById('vr-gaze-reticle');
+        const interactiveElements = document.querySelectorAll('a, button, input, select');
+
+        window.addEventListener('mousemove', (e) => {
+            if (reticle) {
+                reticle.style.left = `${e.clientX}px`;
+                reticle.style.top = `${e.clientY}px`;
+            }
+        });
+
+        interactiveElements.forEach(el => {
+            el.addEventListener('mouseenter', () => reticle && reticle.classList.add('gaze-locked'));
+            el.addEventListener('mouseleave', () => reticle && reticle.classList.remove('gaze-locked'));
+        });
+
+        // Solution Category Filter
+        const xrTabs = document.querySelectorAll('.xr-tab');
+        const xrCards = document.querySelectorAll('.xr-card');
+
+        xrTabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                xrTabs.forEach(t => {
+                    t.classList.remove('bg-salmon', 'text-obsidian', 'font-bold');
+                    t.classList.add('spatial-panel', 'text-crisp');
+                });
+                tab.classList.remove('spatial-panel', 'text-crisp');
+                tab.classList.add('bg-salmon', 'text-obsidian', 'font-bold');
+
+                const filter = tab.getAttribute('data-filter');
+                xrCards.forEach(card => {
+                    card.style.display = (filter === 'all' || card.getAttribute('data-type') === filter) ? 'flex' : 'none';
+                });
+            });
+        });
+
+        // XR Excellence Center Lab Spec Calculator
+        function recalculateLab() {
+            const sector = document.getElementById('sector-select').value;
+            const pods = parseInt(document.getElementById('pod-slider').value);
+            document.getElementById('pod-readout').textContent = `${pods} STATIONS`;
+
+            const workstations = Math.max(2, Math.ceil(pods / 4));
+            let spec = `${pods}x Standalone 6DoF XR Headsets + ${workstations}x RTX Workstation Rigs`;
+            let eta = pods <= 20 ? '6–8 WEEKS' : '8–12 WEEKS';
+
+            if (sector === 'academic') {
+                spec += ' + Spatial LMS & Faculty Certification';
+            } else if (sector === 'enterprise') {
+                spec += ' + Digital Twin Server & Enterprise MDM';
+            } else {
+                spec += ' + Haptic Surgical Simulators & 3D Anatomy Suite';
+            }
+
+            document.getElementById('lab-bom').textContent = spec;
+            document.getElementById('lab-eta').textContent = eta;
+        }
+
+        // Modal Controls
+        function openSpatialModal(title) {
+            document.getElementById('modal-heading').textContent = title;
+            document.getElementById('uplink-form').classList.remove('hidden');
+            document.getElementById('uplink-confirmed').classList.add('hidden');
+            const modal = document.getElementById('spatial-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeSpatialModal() {
+            const modal = document.getElementById('spatial-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function submitUplink(e) {
+            e.preventDefault();
+            document.getElementById('uplink-form').classList.add('hidden');
+            document.getElementById('uplink-confirmed').classList.remove('hidden');
+        }
+
+        // VR Dark Mode vs Passthrough High-Contrast Mode Toggle
+        let isPassthrough = false;
+        function togglePassthrough() {
+            isPassthrough = !isPassthrough;
+            const label = document.getElementById('passthrough-label');
+            if (isPassthrough) {
+                document.body.style.backgroundColor = '#141418';
+                label.textContent = 'Passthrough';
+            } else {
+                document.body.style.backgroundColor = '#060607';
+                label.textContent = 'VR Mode';
+            }
+        }
+
+        // First-Person 360° VR Grid & Spatial Tunnel Engine (Three.js)
+        window.onload = function() {
+            const canvas = document.getElementById('vr-world-canvas');
+            const scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x060607, 0.045);
+
+            const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 1.6, 5); // Standing eye-level height (1.6m)
+
+            const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+            // 1. Infinite Spatial Floor & Ceiling Horizon Grids (Classic VR Calibration Grid)
+            const floorGrid = new THREE.GridHelper(120, 60, 0xFF6B4A, 0x26262C);
+            floorGrid.position.y = -2.2;
+            scene.add(floorGrid);
+
+            const ceilingGrid = new THREE.GridHelper(120, 60, 0xFFFFFF, 0x1A1A20);
+            ceilingGrid.position.y = 6.5;
+            scene.add(ceilingGrid);
+
+            // 2. Spatial Depth Rings (Fly-through tunnel sensation on scroll)
+            const ringsGroup = new THREE.Group();
+            const ringCount = 14;
+            for (let i = 0; i < ringCount; i++) {
+                const geometry = new THREE.RingGeometry(4.2, 4.24, 64);
+                const material = new THREE.MeshBasicMaterial({
+                    color: i % 3 === 0 ? 0xFF6B4A : 0xFAFAFA,
+                    side: THREE.DoubleSide,
+                    transparent: true,
+                    opacity: i % 3 === 0 ? 0.35 : 0.12
+                });
+                const ring = new THREE.Mesh(geometry, material);
+                ring.position.z = -i * 6;
+                ringsGroup.add(ring);
+            }
+            scene.add(ringsGroup);
+
+            // 3. Floating Spatial Dust / Tracking Nodes
+            const nodeGeo = new THREE.BufferGeometry();
+            const nodeCount = 320;
+            const positions = new Float32Array(nodeCount * 3);
+            for (let i = 0; i < nodeCount * 3; i += 3) {
+                positions[i] = (Math.random() - 0.5) * 32;
+                positions[i + 1] = (Math.random() - 0.5) * 16;
+                positions[i + 2] = (Math.random() - 0.5) * 70;
+            }
+            nodeGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            const nodeMat = new THREE.PointsMaterial({
+                color: 0xFF6B4A,
+                size: 0.06,
+                transparent: true,
+                opacity: 0.75
+            });
+            const spatialNodes = new THREE.Points(nodeGeo, nodeMat);
+            scene.add(spatialNodes);
+
+            // First-Person Head Look (Pitch & Yaw) + HUD Telemetry Updates
+            let targetYaw = 0;
+            let targetPitch = 0;
+            let currentYaw = 0;
+            let currentPitch = 0;
+
+            const pitchReadout = document.getElementById('hud-pitch');
+            const yawReadout = document.getElementById('hud-yaw');
+            const depthReadout = document.getElementById('hud-depth');
+            const spatialWorld = document.getElementById('spatial-world');
+
+            function updateHeadTracking(normX, normY) {
+                targetYaw = -normX * 0.32;
+                targetPitch = -normY * 0.22;
+
+                if (pitchReadout && yawReadout) {
+                    const pDeg = (-normY * 18).toFixed(1);
+                    const yDeg = (normX * 28).toFixed(1);
+                    pitchReadout.textContent = `${pDeg >= 0 ? '+' : ''}${pDeg}°`;
+                    yawReadout.textContent = `${yDeg >= 0 ? '+' : ''}${yDeg}°`;
+                }
+
+                // Subtle 3D perspective tilt on DOM HUD cards for true stereoscopic feel
+                if (spatialWorld && window.innerWidth >= 1024) {
+                    spatialWorld.style.transform = `rotateY(${normX * 1.4}deg) rotateX(${-normY * 1.1}deg)`;
+                }
+            }
+
+            window.addEventListener('mousemove', (e) => {
+                const nx = (e.clientX / window.innerWidth) * 2 - 1;
+                const ny = (e.clientY / window.innerHeight) * 2 - 1;
+                updateHeadTracking(nx, ny);
+            });
+
+            window.addEventListener('touchmove', (e) => {
+                if (e.touches.length > 0) {
+                    const nx = (e.touches[0].clientX / window.innerWidth) * 2 - 1;
+                    const ny = (e.touches[0].clientY / window.innerHeight) * 2 - 1;
+                    updateHeadTracking(nx, ny);
+                }
+            });
+
+            // Scroll moves the user forward through the 3D VR spatial corridor
+            let scrollZ = 0;
+            window.addEventListener('scroll', () => {
+                const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+                const progress = maxScroll > 0 ? window.scrollY / maxScroll : 0;
+                scrollZ = progress * 48;
+                if (depthReadout) {
+                    depthReadout.textContent = `${scrollZ.toFixed(1)}m`;
+                }
+            });
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            // Render Loop
+            function animateVR() {
+                requestAnimationFrame(animateVR);
+
+                // Smooth head rotation interpolation
+                currentYaw += (targetYaw - currentYaw) * 0.06;
+                currentPitch += (targetPitch - currentPitch) * 0.06;
+
+                camera.rotation.order = 'YXZ';
+                camera.rotation.y = currentYaw;
+                camera.rotation.x = currentPitch;
+
+                // Smooth forward Z-depth travel on scroll
+                const targetCamZ = 5 - scrollZ;
+                camera.position.z += (targetCamZ - camera.position.z) * 0.08;
+
+                // Keep floor/ceiling grid infinite around user
+                floorGrid.position.z = camera.position.z - 10;
+                ceilingGrid.position.z = camera.position.z - 10;
+
+                // Gentle rotation of spatial depth rings
+                ringsGroup.children.forEach((ring, idx) => {
+                    ring.rotation.z += (idx % 2 === 0 ? 0.0015 : -0.0015);
+                });
+
+                renderer.render(scene, camera);
+            }
+            animateVR();
+        };
+    </script>
+</body>
+</html>
