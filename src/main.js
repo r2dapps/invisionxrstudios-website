@@ -24,6 +24,28 @@ if (site.email && !site.email.endsWith('@example.com')) {
   link.textContent = site.email;
 }
 
+// The full-page loader lifts once the model has drawn its first frame. It always plays long enough
+// to be seen, and never holds the page for more than five seconds.
+const boot = $('#boot');
+let bootLifting = false;
+function liftBoot() {
+  if (bootLifting) return;
+  bootLifting = true;
+  setTimeout(() => {
+    root.classList.add('booted');
+    setTimeout(() => boot.remove(), 1500);
+  }, Math.max(0, 1500 - performance.now()));
+}
+setTimeout(liftBoot, 5000);
+
+// The headset switch sits above the key plan on wide screens and in the header on narrow ones.
+const narrow = window.matchMedia('(max-width: 899px)');
+function placeSwitch() {
+  (narrow.matches ? $('.header-actions') : $('.viewer')).prepend($('#headset-switch'));
+}
+placeSwitch();
+narrow.addEventListener('change', placeSwitch);
+
 // Reveal each panel as it scrolls into view.
 const reveal = new IntersectionObserver(
   (entries) => {
@@ -441,6 +463,7 @@ async function startModel() {
   requestAnimationFrame(() =>
     requestAnimationFrame(() => {
       root.classList.add('stage-ready');
+      liftBoot();
       if (preview) {
         root.classList.add('xr-preview');
         document.fonts.ready.then(() => xr.startPreview(preview, params.get('kind') === 'ar' ? 'ar' : 'vr'));
@@ -456,4 +479,5 @@ startModel().catch((err) => {
   console.warn('The 3D model could not start; showing the page without it.', err);
   stage = null;
   root.classList.add('no-webgl');
+  liftBoot();
 });
