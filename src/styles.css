@@ -140,6 +140,59 @@ textarea {
   display: none;
 }
 
+/* Shown where the model will appear, until its first frame is drawn. */
+.stage-loader {
+  position: fixed;
+  z-index: 2;
+  left: 69%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: none;
+  align-items: center;
+  gap: 0.75rem;
+  font: 400 0.75rem/1 var(--mono);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  pointer-events: none;
+  transition: opacity 0.4s ease, visibility 0.4s;
+}
+.js .stage-loader {
+  display: flex;
+}
+.stage-ready .stage-loader,
+.no-webgl .stage-loader,
+.xr-preview .stage-loader {
+  opacity: 0;
+  visibility: hidden;
+}
+.spinner {
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 2px solid var(--line-strong);
+  border-top-color: var(--accent-bright);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.btn[aria-busy='true'] {
+  cursor: progress;
+  opacity: 0.75;
+}
+.btn[aria-busy='true']::before {
+  content: '';
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
 /* Keeps the text column readable wherever the camera goes. */
 .scrim {
   position: fixed;
@@ -978,6 +1031,98 @@ h2 {
   font-size: 0.9375rem;
 }
 
+/* Controls drawn over the camera during phone AR */
+.ar-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: calc(1rem + env(safe-area-inset-top)) 1rem calc(1.25rem + env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+.ar-overlay > * {
+  pointer-events: auto;
+}
+.ar-hint {
+  max-width: 22rem;
+  padding: 0.65rem 1rem;
+  background: rgba(23, 24, 26, 0.84);
+  color: #f1eee8;
+  border-radius: 4px;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  text-align: center;
+}
+.ar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+.ar-actions button {
+  min-height: 2.75rem;
+  padding: 0.6rem 1.1rem;
+  background: rgba(23, 24, 26, 0.84);
+  color: #f1eee8;
+  border: 1px solid rgba(241, 238, 232, 0.4);
+  border-radius: 3px;
+  font-weight: 560;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+/* Desktop: QR code that hands the page to a phone */
+.ar-dialog {
+  width: min(24rem, calc(100vw - 2rem));
+  padding: 2rem;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+}
+.ar-dialog::backdrop {
+  background: rgba(16, 17, 18, 0.55);
+}
+.ar-dialog h2 {
+  font-size: 1.625rem;
+  margin-bottom: 0.75rem;
+}
+.ar-dialog p {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.ar-dialog p strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+.qr {
+  width: 11rem;
+  margin: 1.5rem auto 0.75rem;
+  padding: 0.75rem;
+  background: #fff; /* scanners want dark-on-white, whatever the theme */
+  border-radius: 3px;
+}
+.qr svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.ar-dialog .ar-dialog-url {
+  font: 400 0.75rem/1.4 var(--mono);
+  text-align: center;
+  word-break: break-all;
+  color: var(--ink);
+  margin-bottom: 1.25rem;
+}
+.ar-dialog form {
+  margin-top: 1.5rem;
+  text-align: right;
+}
+
 /* Desktop preview of the headset view (?xrpreview=…) */
 .xr-preview main,
 .xr-preview .site-footer,
@@ -1015,6 +1160,10 @@ h2 {
   }
   .scrim {
     display: none;
+  }
+  .stage-loader {
+    left: 50%;
+    top: 30svh;
   }
   .site-header {
     background: var(--paper);
@@ -1098,5 +1247,9 @@ h2 {
   .js .panel > * {
     opacity: 1;
     transform: none;
+  }
+  .spinner,
+  .btn[aria-busy='true']::before {
+    animation: none;
   }
 }

@@ -103,6 +103,7 @@ function renderSpec() {
   $('#eta').textContent = spec.eta;
   stage?.lab.setStations(spec.stations);
   stage?.lab.setSector(spec.sector);
+  document.dispatchEvent(new Event('ixr:model-changed'));
 }
 stationsInput.addEventListener('input', renderSpec);
 $$('input[name="sector"]').forEach((r) => r.addEventListener('change', renderSpec));
@@ -298,7 +299,19 @@ async function startModel() {
     },
     onChange(state) {
       const live = !!state.kind && !state.preview;
-      $('#immersive-bar').hidden = !live;
+      $('#immersive-bar').hidden = !live || state.overlay;
+      // phone AR: on-screen hint and controls follow what the scene is doing
+      $('#ar-overlay').hidden = !(live && state.overlay);
+      if (state.overlay) {
+        $('#ar-hint').textContent =
+          state.mode === 'placing'
+            ? 'Point at a table or the floor, then tap to put the model there.'
+            : state.mode === 'room'
+              ? 'You’re inside at full size. Tap another room’s sign to move there.'
+              : 'Tap a room to stand inside it.';
+        $('#ar-move').hidden = state.mode !== 'table' || !state.hitSource;
+        $('#ar-back').hidden = state.mode !== 'room';
+      }
       if (!state.kind) {
         // back on the page: restore whatever the visitor had chosen
         setTheme(root.dataset.theme === 'dark' ? 'dark' : 'light', { immediate: true });
@@ -308,27 +321,119 @@ async function startModel() {
   });
 
   const xrNote = $('#xr-note');
-  async function enter(kind) {
+  const arButton = $('#xr-ar');
+  const arOverlay = $('#ar-overlay');
+
+  /** Show a button as working while something asynchronous starts. */
+  async function busy(button, task) {
+    if (button.getAttribute('aria-busy') === 'true') return;
+    button.setAttribute('aria-busy', 'true');
     try {
-      await xr.enter(kind);
+      await task();
+    } finally {
+      button.removeAttribute('aria-busy');
+    }
+  }
+
+  async function enterVR() {
+    try {
+      await xr.enter('vr');
     } catch (err) {
       console.warn(err);
       xrNote.textContent = 'The headset view couldn’t start on this device.';
     }
   }
-  $('#xr-vr').addEventListener('click', () => enter('vr'));
-  $('#xr-header').addEventListener('click', () => enter('vr'));
-  $('#xr-ar').addEventListener('click', () => enter('ar'));
+  $('#xr-vr').addEventListener('click', (e) => busy(e.currentTarget, enterVR));
+  $('#xr-header').addEventListener('click', (e) => busy(e.currentTarget, enterVR));
   $('#xr-exit').addEventListener('click', () => xr.exit());
+
+  /*
+   * AR, three ways:
+   *   webxr     — Android Chrome and Quest: a live AR session in the page.
+   *   quicklook — iPhone and iPad: the lab is written out as USDZ and handed to AR Quick Look.
+   *   qr        — desktop: a QR code that opens the page on a phone.
+   */
+  let arMode = document.createElement('a').relList?.supports?.('ar') ? 'quicklook' : 'qr';
+
+  async function enterAR() {
+    arOverlay.hidden = false; // must be on the page when the session asks for it
+    try {
+      await xr.enter('ar', { overlayRoot: arOverlay });
+    } catch (err) {
+      console.warn(err);
+      arOverlay.hidden = true;
+      xrNote.textContent = 'AR couldn’t start on this device.';
+    }
+  }
+  // Taps on the on-screen AR controls must not also count as taps on the scene.
+  arOverlay.addEventListener('beforexrselect', (e) => e.preventDefault());
+  $('#ar-exit').addEventListener('click', () => xr.exit());
+  $('#ar-move').addEventListener('click', () => xr.startPlacing());
+  $('#ar-back').addEventListener('click', () => xr.backToTable());
+
+  let quickLookLink = null;
+  document.addEventListener('ixr:model-changed', () => {
+    if (quickLookLink) URL.revokeObjectURL(quickLookLink.href);
+    quickLookLink = null;
+  });
+  async function openQuickLook() {
+    if (!quickLookLink) {
+      // capture the model as visitors see it with the headset on
+      headsetTouched = true;
+      setHeadset(true);
+      lab.setDigital(true, { immediate: true });
+      lab.update(0, 0, false);
+      const { exportUSDZ } = await import('./scene/ar-export.js');
+      const blob = await exportUSDZ(lab);
+      quickLookLink = document.createElement('a');
+      quickLookLink.rel = 'ar';
+      quickLookLink.href = URL.createObjectURL(blob);
+      quickLookLink.download = 'invision-xr-lab.usdz';
+      quickLookLink.append(document.createElement('img')); // Safari only treats it as AR with an image inside
+    }
+    quickLookLink.click();
+  }
+
+  async function openQR() {
+    const dialog = $('#ar-dialog');
+    const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+    const url = local ? site.url : location.origin + location.pathname;
+    const holder = $('#ar-qr');
+    if (holder.dataset.url !== url) {
+      const { default: qrcode } = await import('qrcode-generator');
+      const qr = qrcode(0, 'M');
+      qr.addData(url);
+      qr.make();
+      holder.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+      holder.dataset.url = url;
+      $('#ar-url').textContent = url.replace(/^https?:\/\//, '');
+    }
+    dialog.showModal();
+  }
+
+  arButton.hidden = false;
+  arButton.addEventListener('click', () =>
+    busy(arButton, async () => {
+      try {
+        if (arMode === 'webxr') await enterAR();
+        else if (arMode === 'quicklook') await openQuickLook();
+        else await openQR();
+      } catch (err) {
+        console.warn(err);
+        xrNote.textContent = 'AR couldn’t start on this device.';
+      }
+    }),
+  );
+  // close the dialog when the backdrop is clicked
+  $('#ar-dialog').addEventListener('click', (e) => e.target === e.currentTarget && e.currentTarget.close());
 
   xr.supported().then(({ vr, ar }) => {
     $('#xr-vr').hidden = !vr;
     $('#xr-header').hidden = !vr;
-    $('#xr-ar').hidden = !ar;
-    if (vr || ar) {
-      $('#see-work').hidden = true;
-      xrNote.textContent = vr ? 'Or step inside it at full size.' : 'Or place it on the table in front of you.';
-    }
+    if (ar) arMode = 'webxr';
+    if (vr) $('#see-work').hidden = true;
+    if (vr) xrNote.textContent = 'Or step inside it at full size.';
+    else if (arMode !== 'qr') xrNote.textContent = 'Or view it in AR, on the table in front of you.';
   });
 
   /* First frame, then the reveal: the digital layer switches on across the floor */

@@ -7,6 +7,7 @@ import logoUrl from '../assets/logo.png';
  *
  * Table mode: the lab sits on a plinth at 1:20, like the model on the page.
  * Room mode:  point at a room and select it to stand inside at full size.
+ * Placing:    in phone AR, the model follows the surface you aim at until you tap.
  *
  * `preview` runs the identical scene with an ordinary camera and the mouse as
  * the pointer (add ?xrpreview=table or ?xrpreview=<room id> to the URL), so the
@@ -107,6 +108,10 @@ export function createXR(stage, { getCopy, onChange } = {}) {
     afterFade: null,
     hover: null,
     squeeze: false,
+    hitSource: null, // AR surface detection, when the device offers it
+    overlay: false, // true when the page's AR controls are drawn over the camera view (phones)
+    anchor: null, // where the visitor placed the model: { x, y, z, yaw }
+    aim: null, // the surface currently aimed at while placing
   };
 
   /* ---------- rig: things that exist only in the headset view ---------- */
@@ -130,6 +135,13 @@ export function createXR(stage, { getCopy, onChange } = {}) {
   );
   pedestal.receiveShadow = true;
   rig.add(floor, floorRing, pedestal);
+
+  const reticle = new THREE.Mesh(
+    new THREE.RingGeometry(0.66, 0.68, 72).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: '#f04e23', transparent: true, opacity: 0.9 }),
+  );
+  reticle.visible = false;
+  rig.add(reticle);
 
   const info = textPlane(1.2, 0.76, 1200, 760);
   const back = textPlane(0.56, 0.13, 560, 130);
@@ -287,20 +299,33 @@ export function createXR(stage, { getCopy, onChange } = {}) {
     mesh.lookAt(head.pos.x, state.baseY + height, head.pos.z);
   }
 
+  /** Stand the 1:20 model on a surface at (x, surfaceY, z), its front turned by yaw. */
+  function standModel(x, surfaceY, z, yaw) {
+    world.rotation.set(0, yaw, 0);
+    world.position.set(x, surfaceY + 0.75 * TABLE_SCALE + 0.002, z);
+  }
+
   function toTable() {
     state.mode = 'table';
     state.room = null;
     lab.setFocus(null);
     stage.setWorldScale(TABLE_SCALE);
-    const at = ahead(TABLE_DISTANCE);
-    world.rotation.set(0, head.yaw, 0);
-    world.position.set(at.x, state.baseY + TABLE_HEIGHT + 0.75 * TABLE_SCALE + 0.002, at.z);
-    pedestal.position.set(at.x, state.baseY, at.z);
-    pedestal.rotation.y = head.yaw;
-    pedestal.visible = state.kind === 'vr';
+    reticle.visible = false;
+    if (state.anchor) {
+      // back to wherever the visitor put it
+      standModel(state.anchor.x, state.anchor.y, state.anchor.z, state.anchor.yaw);
+      pedestal.visible = false;
+    } else {
+      const at = ahead(TABLE_DISTANCE);
+      standModel(at.x, state.baseY + TABLE_HEIGHT, at.z, head.yaw);
+      pedestal.position.set(at.x, state.baseY, at.z);
+      pedestal.rotation.y = head.yaw;
+      pedestal.visible = state.kind === 'vr';
+    }
     floor.position.set(head.pos.x, state.baseY, head.pos.z);
     floorRing.position.set(head.pos.x, state.baseY + 0.002, head.pos.z);
     facePanel(info.mesh, ahead(1.9), 1.62);
+    info.mesh.visible = !state.overlay; // on a phone the page's own controls say this instead
     back.mesh.visible = false;
     for (const room of ROOMS) {
       signs[room.id].mesh.visible = true;
@@ -308,6 +333,34 @@ export function createXR(stage, { getCopy, onChange } = {}) {
     }
     redraw();
     onChange?.(state);
+  }
+
+  /** Phone AR: let the model follow the surface being aimed at until the visitor taps. */
+  function startPlacing() {
+    if (!state.hitSource) return;
+    if (state.mode === 'room') toTable();
+    state.mode = 'placing';
+    state.aim = null;
+    setHover(null);
+    onChange?.(state);
+  }
+
+  function updatePlacing(frame) {
+    const space = renderer.xr.getReferenceSpace();
+    const hit = frame && space ? frame.getHitTestResults(state.hitSource)[0] : null;
+    const pose = hit?.getPose(space);
+    if (!pose) return;
+    const p = pose.transform.position;
+    const yaw = Math.atan2(head.pos.x - p.x, head.pos.z - p.z); // front of the model towards the visitor
+    state.aim = { x: p.x, y: p.y, z: p.z, yaw };
+    standModel(p.x, p.y, p.z, yaw);
+    reticle.position.set(p.x, p.y + 0.003, p.z);
+    reticle.visible = true;
+  }
+
+  function confirmPlacing() {
+    if (state.aim) state.anchor = state.aim;
+    toTable();
   }
 
   function toRoom(id) {
@@ -330,6 +383,8 @@ export function createXR(stage, { getCopy, onChange } = {}) {
     world.position.set(head.pos.x - (sx * cos + sz * sin), state.baseY, head.pos.z - (-sx * sin + sz * cos));
 
     pedestal.visible = false;
+    reticle.visible = false;
+    info.mesh.visible = true;
     facePanel(info.mesh, ahead(1.6, 0.95), 1.5);
     facePanel(back.mesh, ahead(1.6, 0.95), 1.02);
     back.mesh.visible = true;
@@ -466,6 +521,7 @@ export function createXR(stage, { getCopy, onChange } = {}) {
     lab.setDigital(true, { immediate: true });
     lab.setFocus(null);
     for (const hit of Object.values(hits)) hit.material.color.copy(stage.digitalColor);
+    reticle.material.color.copy(stage.digitalColor);
     overlay.visible = true;
     rig.visible = state.preview; // in a headset, wait for the first pose before showing anything
     world.visible = state.preview;
@@ -479,6 +535,13 @@ export function createXR(stage, { getCopy, onChange } = {}) {
     state.mode = 'table';
     state.room = null;
     state.hover = null;
+    state.hitSource?.cancel?.();
+    state.hitSource = null;
+    state.overlay = false;
+    state.anchor = null;
+    state.aim = null;
+    reticle.visible = false;
+    info.mesh.visible = true;
     stage.immersive = false;
     scene.background = null;
     rig.visible = false;
@@ -504,12 +567,18 @@ export function createXR(stage, { getCopy, onChange } = {}) {
     onChange?.(state);
   }
 
-  async function enter(kind) {
+  async function enter(kind, { overlayRoot } = {}) {
     if (!navigator.xr || renderer.xr.isPresenting) return;
     const mode = kind === 'ar' ? 'immersive-ar' : 'immersive-vr';
-    const session = await navigator.xr.requestSession(mode, {
-      optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'],
-    });
+    const init = { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] };
+    if (kind === 'ar') {
+      init.optionalFeatures.push('hit-test');
+      if (overlayRoot) {
+        init.optionalFeatures.push('dom-overlay');
+        init.domOverlay = { root: overlayRoot };
+      }
+    }
+    const session = await navigator.xr.requestSession(mode, init);
     // Prefer a floor-level origin; fall back to head level on devices without one.
     let space = 'local-floor';
     state.baseY = 0;
@@ -521,6 +590,18 @@ export function createXR(stage, { getCopy, onChange } = {}) {
     }
     renderer.xr.setReferenceSpaceType(space);
     await renderer.xr.setSession(session);
+
+    state.anchor = null;
+    state.hitSource = null;
+    state.overlay = kind === 'ar' && !!session.domOverlayState;
+    if (kind === 'ar' && session.requestHitTestSource) {
+      try {
+        const viewer = await session.requestReferenceSpace('viewer');
+        state.hitSource = await session.requestHitTestSource({ space: viewer });
+      } catch {
+        // no surface detection here: the model simply appears in front of the visitor
+      }
+    }
     session.addEventListener('end', end, { once: true });
     begin(kind);
   }
@@ -538,10 +619,14 @@ export function createXR(stage, { getCopy, onChange } = {}) {
     if (!state.placed) {
       if (!gotHead) return;
       toTable();
+      // With surface detection and on-screen controls (a phone), start by choosing where it goes.
+      if (state.hitSource && state.overlay) startPlacing();
       rig.visible = true;
       world.visible = true;
       state.placed = true;
     }
+
+    if (state.mode === 'placing') updatePlacing(frame);
 
     if (state.preview) {
       preview.yaw = preview.baseYaw - preview.mouse.x * 0.6;
@@ -564,10 +649,11 @@ export function createXR(stage, { getCopy, onChange } = {}) {
         rayDir.set(0, 0, -1).transformDirection(c.matrixWorld);
         const hit = pick(rayOrigin, rayDir);
         u.ray.scale.z = hit ? hit.distance : 4;
-        if (hit && u.pointer) hover = hit.action;
+        if (hit && u.pointer && state.mode !== 'placing') hover = hit.action;
         if (u.pending > 0) {
           u.pending = 0;
-          activate(hit?.action);
+          if (state.mode === 'placing') confirmPlacing();
+          else activate(hit?.action);
         }
       }
       for (const c of controllers) if (c.userData.pending > 0) c.userData.pending -= dt;
@@ -615,5 +701,5 @@ export function createXR(stage, { getCopy, onChange } = {}) {
     return out;
   }
 
-  return { state, supported, enter, exit, startPreview };
+  return { state, supported, enter, exit, startPreview, startPlacing, backToTable: () => activate('table') };
 }

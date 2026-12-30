@@ -31,6 +31,10 @@
     <!-- The lab model. One canvas, fixed behind the page; the same scene opens in a headset. -->
     <canvas id="stage" aria-hidden="true"></canvas>
     <div class="scrim" aria-hidden="true"></div>
+    <div class="stage-loader" id="stage-loader" role="status">
+      <span class="spinner" aria-hidden="true"></span>
+      <span>Loading the model</span>
+    </div>
     <div id="room-tags" aria-hidden="true"></div>
 
     <header class="site-header">
@@ -67,7 +71,7 @@
           <div class="actions">
             <a class="btn btn-primary" href="#coe">Plan a lab</a>
             <button class="btn btn-xr" id="xr-vr" type="button" hidden>Step inside in VR</button>
-            <button class="btn btn-ghost" id="xr-ar" type="button" hidden>Place it on your table</button>
+            <button class="btn btn-ghost" id="xr-ar" type="button" hidden>View in AR</button>
             <a class="btn btn-ghost" id="see-work" href="#vr">See what we build</a>
           </div>
           <p class="model-note">
@@ -311,6 +315,26 @@
       <p>The model is open in your headset.</p>
       <button class="btn btn-ghost btn-sm" id="xr-exit" type="button">Exit</button>
     </div>
+
+    <!-- Drawn over the camera view during phone AR -->
+    <div class="ar-overlay" id="ar-overlay" hidden>
+      <p class="ar-hint" id="ar-hint" role="status">Starting the camera…</p>
+      <div class="ar-actions">
+        <button type="button" id="ar-move" hidden>Move the model</button>
+        <button type="button" id="ar-back" hidden>Back to the model</button>
+        <button type="button" id="ar-exit">Exit AR</button>
+      </div>
+    </div>
+
+    <!-- Desktop: hand the page over to a phone -->
+    <dialog class="ar-dialog" id="ar-dialog" aria-labelledby="ar-dialog-title">
+      <h2 id="ar-dialog-title">See it on your own table</h2>
+      <p>Scan this with your phone’s camera, then choose <strong>View in AR</strong> to place the lab on a table or the floor.</p>
+      <div class="qr" id="ar-qr" role="img" aria-label="QR code linking to this page"></div>
+      <p class="ar-dialog-url" id="ar-url"></p>
+      <p class="ar-dialog-note">Works in Chrome on Android and Safari on iPhone and iPad. On a Quest, open the page in the headset browser.</p>
+      <form method="dialog"><button class="btn btn-primary btn-sm">Close</button></form>
+    </dialog>
 
     <script type="module" src="/src/main.js"></script>
   </body>

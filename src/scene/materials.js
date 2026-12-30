@@ -79,6 +79,7 @@ export function createMaterials() {
       fill: new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false }),
       wire: new THREE.MeshBasicMaterial({ transparent: true, wireframe: true }),
     };
+    for (const m of Object.values(set)) m.userData.digital = true; // lets exporters tell the digital layer from the physical one
     digitalSets.push(set);
     return set;
   }
